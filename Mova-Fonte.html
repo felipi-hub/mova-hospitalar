@@ -910,6 +910,100 @@
 		padding: 0 10px;
 	}
 
+	#reposicao input.chk {
+		width: 20px;
+		height: 20px;
+	}
+
+	.call-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.call-grid button {
+		padding: 10px 4px;
+		font-size: 14px;
+	}
+
+	#call-urg {
+		background: #c83242;
+		color: white;
+		border: none;
+	}
+
+	#call-urg:hover {
+		background: #a82636;
+		color: white;
+	}
+
+	.cham-alert {
+		display: none;
+		margin-top: 10px;
+		padding: 10px 14px;
+		border-radius: 12px;
+		font-weight: 700;
+		background: #fde8ea;
+		color: #a3202f;
+	}
+
+	.cham-alert.on {
+		display: block;
+	}
+
+	.rep-list li.done {
+		opacity: .6;
+	}
+
+	.rep-list li .pill {
+		font-weight: 700;
+		padding: 1px 8px;
+		border-radius: 8px;
+		background: #e9f8f5;
+		color: #007d71;
+	}
+
+	.rep-list li .pill.urgente {
+		background: #fde8ea;
+		color: #a3202f;
+	}
+
+	.rep-list li .pill.dor {
+		background: #fff4dc;
+		color: #8a5a00;
+	}
+
+	.rep-list li button {
+		min-height: 36px;
+		padding: 4px 12px;
+		margin-left: auto;
+	}
+
+	html[data-theme="dark"] .cham-alert {
+		background: #4a1820;
+		color: #ffaab3;
+	}
+
+	html[data-theme="dark"] .rep-list li .pill {
+		background: #103a36;
+		color: #7ee7d5;
+	}
+
+	html[data-theme="dark"] .rep-list li .pill.urgente {
+		background: #4a1820;
+		color: #ffaab3;
+	}
+
+	html[data-theme="dark"] .rep-list li .pill.dor {
+		background: #3d2f0c;
+		color: #ffd37a;
+	}
+
+	html[data-theme="dark"] #call-urg {
+		background: #c83242;
+		color: white;
+	}
+
 	#theme {
 		min-width: 44px;
 		font-size: 18px;
@@ -986,6 +1080,12 @@
 				</select>
 			</label>
 		</div>
+		<div class="flex flex-wrap gap-4 mt-3 text-sm">
+			<label class="flex items-center gap-2"><input id="rep-snd" class="free chk" type="checkbox" /> Tocar som no
+				atraso</label>
+			<label class="flex items-center gap-2"><input id="rep-ntf" class="free chk" type="checkbox" /> Notificação
+				do navegador</label>
+		</div>
 		<div id="rep-status" class="rep-status mt-3" role="status" aria-live="polite">Nenhuma mudança registrada</div>
 		<div id="rep-warn" class="text-sm mt-2" role="alert"></div>
 		<div class="flex flex-wrap gap-2 mt-3 items-center">
@@ -995,6 +1095,20 @@
 			<button id="rep-clear" type="button">Limpar histórico</button>
 		</div>
 		<ol id="rep-list" class="rep-list mt-3"></ol>
+	</section>
+	<section id="chamados" class="panel mt-4 p-5" aria-labelledby="cham-title">
+		<h2 id="cham-title">Chamados do paciente</h2>
+		<p class="text-sm text-slate-500 mt-1">Simulação: o chamado fica só neste navegador e não avisa ninguém. Em caso
+			real, use a campainha do leito.</p>
+		<div class="call-grid mt-3">
+			<button type="button" data-call="dor">Dor</button>
+			<button type="button" data-call="banheiro">Banheiro</button>
+			<button type="button" data-call="urgente" id="call-urg">Ajuda urgente</button>
+		</div>
+		<div id="cham-msg" class="text-sm mt-2" role="status" aria-live="polite"></div>
+		<div id="cham-alert" class="cham-alert" role="alert"></div>
+		<ol id="cham-list" class="rep-list mt-3"></ol>
+		<button id="cham-clear" type="button" class="mt-3">Limpar atendidos</button>
 	</section>
 	<p class="mt-4 text-sm text-slate-500">
 		Protótipo virtual • Valores ilustrativos, sem conexão com equipamento
@@ -5096,7 +5210,7 @@ void main() {
 		stop(locked ? "Ajustes bloqueados" : "Simulação pausada");
 	// Lembrete de mudança de posição (simulação; o intervalo deve vir da prescrição)
 	const REP_KEY = "mova-reposicao", posNames = ["Horizontal", "Repouso", "Poltrona", "Favorita"];
-	const repDefault = () => ({ interval: 120, limit: 0, last: null, history: [] });
+	const repDefault = () => ({ interval: 120, limit: 0, last: null, history: [], sound: false, notify: false });
 	function repLoad() {
 		const d = repDefault();
 		try {
@@ -5104,15 +5218,41 @@ void main() {
 			if (!o || typeof o !== "object") return d;
 			if ([60, 120, 180, 240].includes(o.interval)) d.interval = o.interval;
 			if ([0, 30, 45].includes(o.limit)) d.limit = o.limit;
+			d.sound = o.sound === true;
+			d.notify = o.notify === true && typeof Notification !== "undefined" && Notification.permission === "granted";
 			const ok = (x) => x && Number.isFinite(x.t) && x.t > 0 && Number.isFinite(x.cab) && Number.isFinite(x.incl) && typeof x.pos === "string" && typeof x.who === "string";
 			d.history = Array.isArray(o.history) ? o.history.filter(ok).slice(-20).map((x) => ({ t: x.t, cab: x.cab, incl: x.incl, pos: x.pos.slice(0, 40), who: x.who.slice(0, 40) })) : [];
 			d.last = d.history.length ? d.history[d.history.length - 1].t : null;
 		} catch { }
 		return d;
 	}
+	// Som e notificação (só funcionam com a página aberta)
+	let audioCtx = null, lastAlert = 0;
+	function beep(times = 2, freq = 880) {
+		try {
+			audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+			if (audioCtx.state === "suspended") audioCtx.resume();
+			for (let i = 0; i < times; i++) {
+				const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.35;
+				o.frequency.value = freq; o.connect(g); g.connect(audioCtx.destination);
+				g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+				o.start(t); o.stop(t + 0.28);
+			}
+		} catch { }
+	}
+	function notifyUser(title, body) {
+		try { if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification(title, { body }); } catch { }
+	}
+	function repAlert(late) {
+		if (!late) { lastAlert = 0; return; }
+		if (Date.now() - lastAlert < 300000) return;
+		lastAlert = Date.now();
+		if (rep.sound) beep();
+		if (rep.notify) notifyUser("Mova · mudança de posição", "A mudança de posição está atrasada.");
+	}
 	const rep = repLoad();
 	function repSave() {
-		try { localStorage.setItem(REP_KEY, JSON.stringify({ interval: rep.interval, limit: rep.limit, history: rep.history })); }
+		try { localStorage.setItem(REP_KEY, JSON.stringify({ interval: rep.interval, limit: rep.limit, sound: rep.sound, notify: rep.notify, history: rep.history })); }
 		catch { $("rep-warn").textContent = "Não foi possível salvar o histórico neste navegador."; }
 	}
 	const fmtDur = (ms) => { const m = Math.floor(Math.abs(ms) / 60000), h = Math.floor(m / 60); return h ? h + " h " + String(m % 60).padStart(2, "0") + " min" : m + " min"; };
@@ -5132,6 +5272,7 @@ void main() {
 			else text = "Em dia · próxima mudança em " + fmtDur(left);
 		}
 		box.className = cls;
+		repAlert(cls.includes("late"));
 		if (box.textContent !== text) box.textContent = text;
 		document.title = cls.includes("late") ? "⚠ Mudar posição · " + baseTitle : baseTitle;
 		$("rep-warn").textContent = rep.limit && v[0] > rep.limit ? "Cabeceira em " + v[0] + "°, acima do limite de " + rep.limit + "°." : "";
@@ -5150,6 +5291,8 @@ void main() {
 		});
 		$("rep-int").value = String(rep.interval);
 		$("rep-lim").value = String(rep.limit);
+		$("rep-snd").checked = rep.sound;
+		$("rep-ntf").checked = rep.notify;
 		repTick();
 	}
 	$("rep-do").onclick = () => {
@@ -5167,6 +5310,67 @@ void main() {
 	$("rep-lim").onchange = () => { rep.limit = +$("rep-lim").value; repSave(); repTick(); };
 	setInterval(repTick, 1000);
 	repRender();
+	$("rep-snd").onchange = () => { rep.sound = $("rep-snd").checked; if (rep.sound) beep(1); repSave(); };
+	$("rep-ntf").onchange = async () => {
+		if (!$("rep-ntf").checked) { rep.notify = false; repSave(); return; }
+		let ok = false;
+		try { ok = typeof Notification !== "undefined" && (Notification.permission === "granted" || (await Notification.requestPermission()) === "granted"); } catch { }
+		rep.notify = ok; $("rep-ntf").checked = ok;
+		if (!ok) $("rep-warn").textContent = "Notificações bloqueadas ou indisponíveis neste navegador.";
+		repSave();
+	};
+	// Chamados do paciente (simulação)
+	const CALL_KEY = "mova-chamados", callInfo = { urgente: ["Ajuda urgente", 0], dor: ["Dor", 1], banheiro: ["Banheiro", 2] };
+	function callsLoad() {
+		try {
+			const o = JSON.parse(localStorage.getItem(CALL_KEY) || "[]");
+			return Array.isArray(o) ? o.filter((x) => x && callInfo[x.type] && Number.isFinite(x.t) && (x.done === null || Number.isFinite(x.done))).slice(-30).map((x) => ({ type: x.type, t: x.t, done: x.done })) : [];
+		} catch { return []; }
+	}
+	let calls = callsLoad();
+	const callsSave = () => { try { localStorage.setItem(CALL_KEY, JSON.stringify(calls)); } catch { $("cham-msg").textContent = "Não foi possível salvar os chamados neste navegador."; } };
+	function callsRender() {
+		const open = calls.filter((c) => c.done === null).sort((a, b) => callInfo[a.type][1] - callInfo[b.type][1] || a.t - b.t),
+			closed = calls.filter((c) => c.done !== null).sort((a, b) => b.done - a.done).slice(0, 5),
+			ol = $("cham-list");
+		ol.replaceChildren();
+		if (!open.length && !closed.length) { const li = document.createElement("li"); li.textContent = "Nenhum chamado."; ol.append(li); }
+		[...open, ...closed].forEach((c) => {
+			const li = document.createElement("li"), pill = document.createElement("span"), w = document.createElement("span");
+			pill.className = "pill " + c.type; pill.textContent = callInfo[c.type][0];
+			w.dataset.t = c.t;
+			li.append(pill, w);
+			if (c.done === null) {
+				const b = document.createElement("button");
+				b.type = "button"; b.textContent = "Marcar atendido";
+				b.onclick = () => { c.done = Date.now(); callsSave(); callsRender(); };
+				li.append(b);
+			} else { li.className = "done"; w.textContent = fmtTime(c.t) + " · atendido " + fmtTime(c.done); }
+			ol.append(li);
+		});
+		callsTick();
+	}
+	function callsTick() {
+		const open = calls.filter((c) => c.done === null);
+		document.querySelectorAll("#cham-list li:not(.done) span[data-t]").forEach((w) => { w.textContent = "há " + fmtDur(Date.now() - +w.dataset.t); });
+		const urg = open.filter((c) => c.type === "urgente").length, box = $("cham-alert");
+		box.className = "cham-alert" + (urg ? " on" : "");
+		box.textContent = urg ? "Ajuda urgente solicitada" : "";
+	}
+	document.querySelectorAll("[data-call]").forEach((b) => {
+		b.onclick = () => {
+			const type = b.dataset.call;
+			if (calls.some((c) => c.type === type && c.done === null)) { $("cham-msg").textContent = callInfo[type][0] + ": já existe um chamado aberto."; return; }
+			calls.push({ type, t: Date.now(), done: null });
+			calls = calls.slice(-30);
+			$("cham-msg").textContent = "Chamado registrado: " + callInfo[type][0] + ".";
+			if (type === "urgente") { if (rep.sound) beep(3, 660); if (rep.notify) notifyUser("Mova · chamado", "Ajuda urgente solicitada."); }
+			callsSave(); callsRender();
+		};
+	});
+	$("cham-clear").onclick = () => { calls = calls.filter((c) => c.done === null); callsSave(); callsRender(); };
+	setInterval(callsTick, 1000);
+	callsRender();
 	// Tema claro e escuro
 	function paintTheme() {
 		const dark = document.documentElement.dataset.theme === "dark",
